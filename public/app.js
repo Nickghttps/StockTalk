@@ -298,6 +298,19 @@
     };
   }
 
+  function fmtLogin(u) {
+    if (!u) return "";
+    if (u.email) return u.email;
+    var d = String(u.phone || "").replace(/\D/g, "");
+    if (d.length === 13 && d.indexOf("55") === 0) {
+      return "(" + d.slice(2, 4) + ") " + d.slice(4, 9) + "-" + d.slice(9);
+    }
+    if (d.length === 12 && d.indexOf("55") === 0) {
+      return "(" + d.slice(2, 4) + ") " + d.slice(4, 8) + "-" + d.slice(8);
+    }
+    return u.phone || "";
+  }
+
   /* ---------------- autenticação ---------------- */
   function showAuth(errorMsg) {
     state.company = null;
@@ -317,15 +330,16 @@
       '<button type="button" id="tabCriar" class="' + (criar ? "active" : "") + '">Criar conta grátis</button></div>' +
       (state.authError ? '<div class="form-error" role="alert">' + esc(state.authError) + "</div>" : "") +
       (state.providers.google
-        ? '<a class="google-btn" href="/auth/google"><span class="g" aria-hidden="true">G</span> Continuar com Google</a><div class="or">ou com e-mail e senha</div>'
+        ? '<a class="google-btn" href="/auth/google"><span class="g" aria-hidden="true">G</span> Continuar com Google</a><div class="or">ou com e-mail ou celular e senha</div>'
         : "") +
       '<form id="authForm" novalidate>' +
       (criar
         ? '<div class="field"><label for="authCompany">Nome da empresa</label>' +
           '<input id="authCompany" autocomplete="organization" placeholder="Ex.: Mercado da Esquina" required></div>'
         : "") +
-      '<div class="field"><label for="authEmail">E-mail</label>' +
-      '<input id="authEmail" type="email" autocomplete="email" placeholder="voce@empresa.com.br" required></div>' +
+      '<div class="field"><label for="authEmail">E-mail ou celular</label>' +
+      '<input id="authEmail" type="text" autocomplete="username" placeholder="voce@empresa.com.br ou (32) 99999-9999" required>' +
+      '<p class="muted small" style="margin-top:6px">Pode entrar com seu e-mail ou com o número do celular (com DDD) — você escolhe na hora de criar a conta.</p></div>' +
       '<div class="field"><label for="authPassword">Senha</label>' +
       '<input id="authPassword" type="password" autocomplete="' + (criar ? "new-password" : "current-password") + '" placeholder="Sua senha" required></div>' +
       (criar
@@ -349,19 +363,19 @@
 
     document.getElementById("authForm").addEventListener("submit", function (ev) {
       ev.preventDefault();
-      var email = document.getElementById("authEmail").value.trim();
+      var login = document.getElementById("authEmail").value.trim();
       var password = document.getElementById("authPassword").value;
       var btn = document.getElementById("authSubmit");
-      if (!email || !password) { state.authError = "Preencha e-mail e senha."; return renderAuth(); }
+      if (!login || !password) { state.authError = "Preencha seu e-mail ou celular e a senha."; return renderAuth(); }
       btn.disabled = true; btn.textContent = criar ? "Criando sua conta…" : "Entrando…";
 
       function doAuth(profile) {
         var req = criar
           ? api("/api/auth/register", { method: "POST", body: {
               companyName: document.getElementById("authCompany").value.trim(),
-              email: email, password: password, profile: profile || {}
+              login: login, password: password, profile: profile || {}
             } })
-          : api("/api/auth/login", { method: "POST", body: { email: email, password: password } });
+          : api("/api/auth/login", { method: "POST", body: { login: login, password: password } });
         req.then(function () { return loadMe(); })
           .then(function () {
             state.authError = "";
@@ -1119,7 +1133,7 @@
 
         '<div class="card" id="conta-plano"><h2>Seu plano</h2>' +
         '<div class="plan-name">' + esc(planLabel(company.plan)) + "</div>" +
-        '<p class="muted small" style="margin-bottom:14px">' + esc(company.email || "") + "</p>" +
+        '<p class="muted small" style="margin-bottom:14px">' + esc(fmtLogin(company)) + "</p>" +
         usageBar("Produtos", usage.products, limits.products) +
         usageBar("Usuários", usage.users, limits.users) +
         '<p class="muted small">Precisa de mais espaço? Veja os planos na <a href="/#planos">página inicial</a> — ' +
@@ -1186,9 +1200,9 @@
       var html = "";
       if (users.length) {
         html += users.map(function (u) {
-          return '<div class="user-item"><div><b>' + esc(u.name || u.email || "Usuário") + "</b>" +
-            (u.email && u.name ? '<div class="muted small">' + esc(u.email) + "</div>" : "") + "</div>" +
-            '<button type="button" class="btn small danger" data-remove-user="' + esc(u.id) + '" data-user-name="' + esc(u.name || u.email || "") + '">Remover</button></div>';
+          return '<div class="user-item"><div><b>' + esc(u.name || fmtLogin(u) || "Usuário") + "</b>" +
+            (fmtLogin(u) && u.name ? '<div class="muted small">' + esc(fmtLogin(u)) + "</div>" : "") + "</div>" +
+            '<button type="button" class="btn small danger" data-remove-user="' + esc(u.id) + '" data-user-name="' + esc(u.name || fmtLogin(u) || "") + '">Remover</button></div>';
         }).join("");
       } else {
         html += '<p class="muted">Só você por aqui por enquanto.</p>';
@@ -1202,7 +1216,7 @@
         html += '<form id="addUserForm" novalidate><div id="addUserMsg"></div>' +
           '<div class="form-row">' +
           '<div class="field"><label for="newUserName">Nome</label><input id="newUserName" placeholder="Nome da pessoa"></div>' +
-          '<div class="field"><label for="newUserEmail">E-mail</label><input id="newUserEmail" type="email" placeholder="pessoa@empresa.com.br"></div></div>' +
+          '<div class="field"><label for="newUserEmail">E-mail ou celular</label><input id="newUserEmail" type="text" autocomplete="off" placeholder="pessoa@empresa.com.br ou (32) 99999-9999"></div></div>' +
           '<div class="field"><label for="newUserPassword">Senha inicial</label>' +
           '<input id="newUserPassword" type="password" autocomplete="new-password" placeholder="Senha para a pessoa entrar"></div>' +
           '<button type="submit" class="btn block" id="addUserSubmit">Adicionar usuário</button></form>';
@@ -1228,16 +1242,16 @@
       if (form) form.addEventListener("submit", function (ev) {
         ev.preventDefault();
         var name = document.getElementById("newUserName").value.trim();
-        var email = document.getElementById("newUserEmail").value.trim();
+        var login = document.getElementById("newUserEmail").value.trim();
         var password = document.getElementById("newUserPassword").value;
         var msg = document.getElementById("addUserMsg");
-        if (!name || !email || !password) {
-          msg.innerHTML = '<div class="form-error">Preencha nome, e-mail e senha da pessoa.</div>';
+        if (!name || !login || !password) {
+          msg.innerHTML = '<div class="form-error">Preencha nome, e-mail ou celular e senha da pessoa.</div>';
           return;
         }
         var btn = document.getElementById("addUserSubmit");
         btn.disabled = true; btn.textContent = "Adicionando…";
-        api("/api/users", { method: "POST", body: { name: name, email: email, password: password } })
+        api("/api/users", { method: "POST", body: { name: name, login: login, password: password } })
           .then(function () { toast("Usuário adicionado! ✅"); renderConta("usuarios"); })
           .catch(function (err) {
             btn.disabled = false; btn.textContent = "Adicionar usuário";

@@ -11,7 +11,7 @@ MVP construído em 17/12/2026 a partir do plano em `~/workspace/your_files/plano
   Profissional R$ 99/mês, 2.000 produtos/5 usuários; cliente fundador metade nos 3 primeiros meses;
   pacote com GeneratorJob R$ 79/mês e R$ 159/mês), botões diretos de pagamento com valor
   (sem "testar antes" nos planos pagos) e formas de pagamento manuais: Pix, PayPal e USDT a combinar.
-- **App** (`/app`): login por empresa (e-mail/senha; Google preparado por variáveis de ambiente),
+- **App** (`/app`): login por empresa (e-mail OU celular com DDD + senha, número normalizado para +55DDDnumero; Google preparado por variáveis de ambiente),
   dados isolados por empresa, perfil personalizável (nome, logo, setor, cidade/UF, WhatsApp,
   descrição, cor da marca), caixa única de opções no topo, visual escuro azul-marinho + laranja,
   responsivo no celular.
@@ -80,7 +80,7 @@ Nada disso foi feito ainda. Custo: R$ 0 nos planos gratuitos.
 5. **Login Google (opcional)**: no Google Cloud Console, criar um cliente OAuth "Aplicativo da Web"
    (pode ser no mesmo projeto GeneratorJob), com origem `https://stocktalk.onrender.com` e
    redirecionamento `https://stocktalk.onrender.com/auth/google/callback`. Colar ID e segredo
-   direto no Render, sem passar por chat. Sem isso, o login por e-mail/senha funciona normalmente.
+   direto no Render, sem passar por chat. Sem isso, o login por e-mail ou celular + senha funciona normalmente.
 6. **Testar ao vivo**: criar uma empresa de teste, cadastrar produtos, movimentar, conferir o painel,
    apagar os dados de teste. Só então divulgar na prospecção.
 

@@ -10,7 +10,7 @@
 // - Conta por empresa, dados isolados; planos com limites de verdade
 //   (teste 30 produtos/1 usuário, essencial 300/2, profissional 2000/5).
 // - Armazenamento: Postgres se DATABASE_URL, senão JSON local (lib/store.js).
-// - Login e-mail/senha (scrypt) e Google opcional por ambiente (lib/auth.js).
+// - Login e-mail OU celular + senha (scrypt) e Google opcional (lib/auth.js).
 // Nenhuma credencial no código: tudo vem de variáveis de ambiente.
 
 import crypto from 'crypto';
@@ -22,7 +22,7 @@ import express from 'express';
 import {
   PLANS, storageMode, initStore, newId, now,
   createCompany, getCompanyById, updateCompany,
-  createUser, getUserById, getUserByEmail, listUsers, deleteUser,
+  createUser, getUserById, getUserByEmail, getUserByPhone, listUsers, deleteUser,
   createProduct, getProduct, listProducts, countProducts, updateProduct, deleteProduct,
   createMovement, listMovements, listAllMovements,
 } from './lib/store.js';
@@ -62,12 +62,59 @@ const normalizeText = (s) =>
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const cleanEmail = (v) => str(v, 160).toLowerCase();
 
-function requireEmailPassword(body) {
-  const email = cleanEmail(body?.email);
+// Celular -> forma única "+<país><número>", só dígitos depois do +.
+// Aceita brasileiro com ou sem +55 ("(32) 99999-9999", "32 99999-9999",
+// "+55 32 99999-9999", "0055...") e internacional com + ou 00 na frente.
+// Sem código do país, assume Brasil: DDD (2 dígitos, sem zero) + número
+// de 8 ou 9 dígitos (9 dígitos começando com 9, como celular daqui).
+// Retorna null se não parecer um número válido.
+function normalizePhone(raw) {
+  const text = String(raw ?? '').trim();
+  if (!text || /[a-zA-Z]/.test(text)) return null;
+  const hasPlus = text.startsWith('+');
+  let digits = text.replace(/\D/g, '');
+  if (digits.startsWith('00')) digits = digits.slice(2);
+  else if (!hasPlus && digits.length >= 11 && digits.length <= 12 && digits.startsWith('0')) {
+    digits = digits.slice(1); // zero de tronco: 0 + DDD + número
+  }
+  if (!hasPlus && !String(raw).trim().startsWith('00')) {
+    // Sem código do país: precisa ser DDD + número brasileiro.
+    if (digits.length === 10 || digits.length === 11) digits = `55${digits}`;
+    else if (!(digits.length >= 12 && digits.length <= 13 && digits.startsWith('55'))) return null;
+  }
+  if (digits.length < 8 || digits.length > 15 || digits.startsWith('0')) return null;
+  if (digits.startsWith('55')) {
+    const rest = digits.slice(2);
+    if (rest.length !== 10 && rest.length !== 11) return null;
+    if (rest[0] === '0') return null; // DDD não começa com zero
+    if (rest.length === 11 && rest[2] !== '9') return null; // celular BR tem 9 na frente
+  }
+  return `+${digits}`;
+}
+
+// O identificador de login pode vir em `login`, `email` ou `phone`
+// (compatibilidade). Com @ é e-mail; senão tenta celular.
+// Retorna { email, phone } com um dos dois preenchido, ou null.
+function parseLoginId(body) {
+  const raw = str(body?.login ?? body?.email ?? body?.phone, 160);
+  if (!raw) return null;
+  if (raw.includes('@')) {
+    const email = cleanEmail(raw);
+    return EMAIL_RE.test(email) ? { email, phone: '' } : null;
+  }
+  const phone = normalizePhone(raw);
+  return phone ? { email: '', phone } : null;
+}
+
+const findUserByLoginId = (loginId) =>
+  (loginId.email ? getUserByEmail(loginId.email) : getUserByPhone(loginId.phone));
+
+function requireLoginPassword(body) {
+  const loginId = parseLoginId(body);
   const password = String(body?.password ?? '');
-  if (!EMAIL_RE.test(email)) fail(400, MSG.emailInvalido);
+  if (!loginId) fail(400, MSG.identificadorInvalido);
   if (password.length < 6) fail(400, MSG.senhaCurta);
-  return { email, password };
+  return { ...loginId, password };
 }
 
 // Número >= 0 vindo do JSON (aceita "12,5" também). undefined = não enviado.
@@ -127,7 +174,8 @@ async function publicCompany(company) {
   return {
     id: company.id,
     name: company.name,
-    email: company.email,
+    email: company.email || '',
+    phone: company.phone || '',
     plan: company.plan,
     profile: { ...EMPTY_PROFILE, ...(company.profile || {}) },
     limits: PLANS[company.plan] || PLANS.teste,
@@ -137,7 +185,7 @@ async function publicCompany(company) {
 }
 
 const publicUser = (user) => ({
-  id: user.id, name: user.name, email: user.email,
+  id: user.id, name: user.name, email: user.email || '', phone: user.phone || '',
   role: user.role, createdAt: user.createdAt,
 });
 
@@ -179,27 +227,27 @@ app.get('/api/auth/providers', (req, res) => {
 app.post('/api/auth/register', authLimiter, wrap(async (req, res) => {
   const companyName = str(req.body?.companyName, 120);
   if (!companyName) fail(400, MSG.nomeEmpresaObrigatorio);
-  const { email, password } = requireEmailPassword(req.body);
-  if (await getUserByEmail(email)) fail(409, MSG.emailJaCadastrado);
+  const { email, phone, password } = requireLoginPassword(req.body);
+  if (await findUserByLoginId({ email, phone })) fail(409, MSG.identificadorJaCadastrado);
 
   const profile = sanitizeProfile(req.body?.profile);
   const company = await createCompany({
-    id: newId(), name: companyName, email, plan: 'teste',
+    id: newId(), name: companyName, email, phone, plan: 'teste',
     profile, createdAt: now(),
   });
   const owner = await createUser({
     id: newId(), companyId: company.id,
     name: str(req.body?.name || req.body?.ownerName, 120) || companyName,
-    email, passwordHash: hashPassword(password), role: 'owner', createdAt: now(),
+    email, phone, passwordHash: hashPassword(password), role: 'owner', createdAt: now(),
   });
   startSession(req, res, { companyId: company.id, userId: owner.id, role: 'owner' });
   res.status(201).json({ company: await publicCompany(company), user: publicUser(owner) });
 }));
 
 app.post('/api/auth/login', authLimiter, wrap(async (req, res) => {
-  const email = cleanEmail(req.body?.email);
+  const loginId = parseLoginId(req.body);
   const password = String(req.body?.password ?? '');
-  const user = EMAIL_RE.test(email) ? await getUserByEmail(email) : null;
+  const user = loginId ? await findUserByLoginId(loginId) : null;
   if (!verifyPasswordOrDummy(password, user?.passwordHash)) {
     fail(401, MSG.loginIncorreto);
   }
@@ -294,13 +342,13 @@ app.get('/api/users', requireAuth, wrap(async (req, res) => {
 app.post('/api/users', requireAuth, requireOwner, wrap(async (req, res) => {
   const name = str(req.body?.name, 120);
   if (!name) fail(400, MSG.nomeObrigatorio);
-  const { email, password } = requireEmailPassword(req.body);
+  const { email, phone, password } = requireLoginPassword(req.body);
   const limits = PLANS[req.company.plan] || PLANS.teste;
   const users = await listUsers(req.company.id);
   if (users.length >= limits.users) fail(403, MSG.limiteUsuarios(limits.users));
-  if (await getUserByEmail(email)) fail(409, MSG.emailJaCadastrado);
+  if (await findUserByLoginId({ email, phone })) fail(409, MSG.identificadorJaCadastrado);
   const user = await createUser({
-    id: newId(), companyId: req.company.id, name, email,
+    id: newId(), companyId: req.company.id, name, email, phone,
     passwordHash: hashPassword(password), role: 'member', createdAt: now(),
   });
   res.status(201).json({ user: publicUser(user) });
