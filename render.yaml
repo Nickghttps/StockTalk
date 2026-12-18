@@ -1,0 +1,26 @@
+# StockTalk no Render (plano free).
+# Deploy manual, igual ao GeneratorJob: Manual Deploy -> Deploy latest commit.
+# Os valores das variáveis são preenchidos no painel do Render (sync: false),
+# nunca neste arquivo.
+services:
+  - type: web
+    name: stocktalk
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        sync: false
+      - key: SESSION_SECRET
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: GOOGLE_REDIRECT_URI
+        sync: false
+      - key: ADMIN_TOKEN
+        sync: false

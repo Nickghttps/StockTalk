@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>StockTalk — seu estoque</title>
+<meta name="description" content="Painel do StockTalk: avisos de produto acabando, parado e vencendo, em linguagem simples.">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header id="topbar" class="topbar" hidden>
+  <div class="wrap topbar-inner">
+    <a class="brand" href="#" id="brandHome" aria-label="StockTalk — ir para o painel">
+      <span class="brand-logo" id="brandLogo" aria-hidden="true"></span>
+      <span class="brand-text">
+        <span class="brand-name">Stock<span class="grad">Talk</span></span>
+        <span class="brand-company" id="brandCompany"></span>
+      </span>
+    </a>
+    <button type="button" id="optionsBtn" class="options-btn" aria-expanded="false" aria-controls="optionsPanel">☰ Opções</button>
+  </div>
+  <div id="optionsPanel" class="options-panel">
+    <div class="wrap">
+      <div class="options-box">
+        <nav class="options-links" aria-label="Navegação">
+          <a href="#" data-nav="painel">Painel</a>
+          <a href="#" data-nav="produtos">Produtos</a>
+          <a href="#" data-nav="acabando">Tá acabando</a>
+          <a href="#" data-nav="historico">Histórico</a>
+          <a href="#" data-nav="conta">Conta</a>
+        </nav>
+        <div class="options-actions">
+          <button type="button" class="btn ghost block" data-nav="conta" data-conta-anchor="perfil">Perfil da empresa</button>
+          <button type="button" class="btn ghost block" data-nav="conta" data-conta-anchor="usuarios">Usuários</button>
+          <a class="btn ghost block" href="/api/products/export.csv" download>Exportar produtos (CSV)</a>
+          <button type="button" class="btn ghost block danger-text" id="logoutBtn">Sair</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main class="wrap main" id="main">
+  <div id="view" aria-live="polite">
+    <p class="loading">Carregando…</p>
+  </div>
+</main>
+
+<div id="quickActions" class="quick-actions" hidden>
+  <button type="button" class="btn big-action entrada" id="quickEntrada">＋ Entrou</button>
+  <button type="button" class="btn big-action saida" id="quickSaida">－ Saiu</button>
+</div>
+
+<nav id="bottomNav" class="bottom-nav" aria-label="Navegação principal" hidden>
+  <button type="button" data-nav="painel"><span aria-hidden="true">🏠</span>Painel</button>
+  <button type="button" data-nav="produtos"><span aria-hidden="true">📦</span>Produtos</button>
+  <button type="button" data-nav="acabando"><span aria-hidden="true">⚠️</span>Acabando</button>
+  <button type="button" data-nav="historico"><span aria-hidden="true">🕘</span>Histórico</button>
+  <button type="button" data-nav="conta"><span aria-hidden="true">⚙️</span>Conta</button>
+</nav>
+
+<div id="modalRoot"></div>
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+<script src="app.js"></script>
+</body>
+</html>

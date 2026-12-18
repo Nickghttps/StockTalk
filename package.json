@@ -1,0 +1,16 @@
+{
+  "name": "stocktalk",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "StockTalk — controle de estoque simples para pequenas empresas, com painel que explica onde o dinheiro está parado.",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2",
+    "pg": "^8.12.0"
+  }
+}
