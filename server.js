@@ -35,6 +35,7 @@ import {
 } from './lib/auth.js';
 import { parseProductsCsv, productsToCsv, parseNumber, parseDate } from './lib/csv.js';
 import { buildDashboard } from './lib/insights.js';
+import { buildStockWorkbook, exportFileName } from './lib/excel.js';
 import { MSG } from './lib/messages.js';
 
 const siteDir = path.dirname(fileURLToPath(import.meta.url));
@@ -535,6 +536,29 @@ app.get('/api/movements', requireAuth, wrap(async (req, res) => {
     limit: req.query.limit,
   });
   res.json({ movements: movements.map(publicMovement) });
+}));
+
+// Exportação completa em Excel (.xlsx): resumo explicado com dashboard
+// de gráficos nativos, produtos, movimentações, alertas e guia de leitura.
+// Só dados da empresa logada.
+app.get('/api/export.xlsx', requireAuth, wrap(async (req, res) => {
+  const [products, movements] = await Promise.all([
+    listProducts(req.company.id),
+    listAllMovements(req.company.id),
+  ]);
+  const generatedAt = now();
+  const buffer = buildStockWorkbook({
+    company: req.company, products, movements, generatedAt,
+  });
+  res.setHeader(
+    'Content-Type',
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+  );
+  res.setHeader(
+    'Content-Disposition',
+    `attachment; filename="${exportFileName(req.company.name, generatedAt)}"`
+  );
+  res.send(buffer);
 }));
 
 // ------------------------------------------------------------------ painel

@@ -427,7 +427,10 @@
       var name = state.company ? state.company.name : "";
       var html =
         '<h1 class="page-title">' + esc(greeting()) + (name ? ", " + esc(name) : "") + "</h1>" +
-        '<p class="page-sub">Aqui está o resumo do seu estoque, sem complicação.</p>';
+        '<p class="page-sub">Aqui está o resumo do seu estoque, sem complicação.</p>' +
+        '<div class="action-row" style="margin:0 0 16px">' +
+        '<a class="btn" href="/api/export.xlsx" download>📊 Exportar para Excel</a>' +
+        '<span class="muted small">Planilha completa e explicada, com gráficos: resumo, produtos, movimentações e alertas.</span></div>';
 
       if (!s.totalProducts) {
         html += '<div class="empty"><span class="ico" aria-hidden="true">📦</span>' +
@@ -538,6 +541,7 @@
       "</div>" +
       '<div class="action-row" style="margin:0 0 16px">' +
       '<button type="button" class="btn ghost" id="importBtn">Importar CSV</button>' +
+      '<a class="btn" href="/api/export.xlsx" download>📊 Exportar para Excel</a>' +
       '<a class="btn ghost" href="/api/products/export.csv" download>Exportar CSV</a></div>' +
       '<div id="productList"><p class="loading">Carregando produtos…</p></div>';
 
@@ -1150,8 +1154,9 @@
         '<div class="card" id="conta-usuarios"><h2>Usuários</h2><div id="usersArea"><p class="muted">Carregando…</p></div></div>' +
 
         '<div class="card"><h2>Seus dados</h2>' +
-        '<p class="muted" style="margin-bottom:14px">Baixe a lista completa de produtos e saldos em CSV quando quiser. Seus dados são seus.</p>' +
-        '<a class="btn ghost block" href="/api/products/export.csv" download>Exportar produtos (CSV)</a>' +
+        '<p class="muted" style="margin-bottom:14px">Baixe todo o seu estoque numa planilha Excel bem explicada, com gráficos, ou só a lista de produtos em CSV. Seus dados são seus.</p>' +
+        '<a class="btn block" href="/api/export.xlsx" download>📊 Exportar para Excel</a>' +
+        '<a class="btn ghost block" href="/api/products/export.csv" download style="margin-top:10px">Exportar produtos (CSV)</a>' +
         '<button type="button" class="btn ghost block danger-text" id="contaLogout" style="margin-top:10px">Sair da conta</button></div>';
 
       document.getElementById("contaLogout").addEventListener("click", function () {

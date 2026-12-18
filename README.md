@@ -16,13 +16,22 @@ MVP construído em 17/12/2026 a partir do plano em `~/workspace/your_files/plano
   descrição, cor da marca), caixa única de opções no topo, visual escuro azul-marinho + laranja,
   responsivo no celular.
 - **Estoque**: cadastro rápido de produto (nome, SKU/código opcional, categoria, unidade,
-  custo/venda opcionais, estoque mínimo, validade opcional), importação e exportação CSV,
+  custo/venda opcionais, estoque mínimo, validade opcional), importação CSV,
   busca, entrada/saída/ajuste em poucos cliques com motivo, histórico de movimentações
   (quem mexeu, quando, saldo depois), tela "Tá acabando" com sugestão de compra e lista
   copiável para o fornecedor.
 - **Painel explicativo por regras** (sem depender de IA): avisos em frases simples com botão
   de ação — vai acabar em X dias no ritmo atual, abaixo do mínimo, sem estoque, parado há X dias
   com valor preso, vencendo em breve, mais vendidos do período e valor total em estoque.
+- **Exportação Excel completa** (`GET /api/export.xlsx`, botão "Exportar para Excel" no painel,
+  em Produtos, na Conta e nas Opções): .xlsx de verdade gerado em `lib/excel.js` sem biblioteca
+  pesada (OOXML próprio). Abas Resumo (indicadores explicados em frase simples + dashboard com
+  4 gráficos nativos editáveis do Excel — valor por categoria, mais vendidos, entradas x saídas
+  por mês e situação do estoque — alimentados por tabelas visíveis na própria aba), Produtos
+  (saldo, preços, valor e margem em fórmulas, situação, filtros e total), Movimentações
+  (histórico completo), Alertas e recomendações (prioridade, significado e ação sugerida) e
+  Como ler esta planilha. Formatação azul-marinho/laranja, moeda/quantidade/data de verdade,
+  só dados da empresa logada. A exportação CSV de produtos continua existindo.
 - **Limites de plano de verdade** (produtos e usuários), com mensagens honestas. Nada de "ilimitado".
 - **Armazenamento**: Postgres se `DATABASE_URL` existir (tabelas `st_*` criadas automaticamente,
   podendo dividir o banco com o GeneratorJob); senão, JSON local em `.data/db.json`.
@@ -104,6 +113,7 @@ lib/store.js       Postgres ou JSON local (mesma interface)
 lib/auth.js        senha (scrypt), sessão assinada, Google OAuth, rate limit
 lib/insights.js    painel de avisos por regras
 lib/csv.js         importação/exportação CSV
+lib/excel.js       exportação .xlsx explicada, com gráficos nativos (OOXML próprio)
 lib/messages.js    mensagens centralizadas (preparado p/ i18n)
 public/landing.html  página pública
 public/app.html      aplicativo (app.css + app.js)
