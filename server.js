@@ -24,7 +24,7 @@ import {
   createCompany, getCompanyById, updateCompany,
   createUser, getUserById, getUserByEmail, getUserByPhone, listUsers, deleteUser,
   createProduct, getProduct, listProducts, countProducts, updateProduct, deleteProduct,
-  createMovement, listMovements, listAllMovements,
+  createMovement, applyMovement, listMovements, listAllMovements,
 } from './lib/store.js';
 import {
   SESSION_COOKIE, OAUTH_COOKIE,
@@ -385,17 +385,6 @@ function productFields(body, { partial = false } = {}) {
   return fields;
 }
 
-// Registra a movimentação com delta assinado (entrada +, saída −,
-// ajuste = saldo novo − saldo antigo) e o saldo depois dela.
-async function registerMovement(company, user, product, { type, quantity, delta, reason, note }) {
-  return createMovement({
-    id: newId(), companyId: company.id, productId: product.id,
-    productName: product.name, type,
-    quantity, delta: round3(delta), balanceAfter: product.quantity,
-    reason, note, userId: user.id, userName: user.name, createdAt: now(),
-  });
-}
-
 async function createProductWithInitialStock(company, user, fields, initialQuantity) {
   const ts = now();
   const product = await createProduct({
@@ -508,26 +497,23 @@ app.post('/api/movements', requireAuth, wrap(async (req, res) => {
   const quantity = numField(req.body?.quantity, 'quantidade', { round: round3 });
   if (quantity === undefined) fail(400, MSG.quantidadePositiva);
   if (type !== 'ajuste' && quantity <= 0) fail(400, MSG.quantidadePositiva);
-  if (type === 'saida' && quantity > product.quantity) {
-    fail(400, MSG.saidaMaiorQueEstoque(product.quantity));
-  }
   const reason = str(req.body?.reason, 60) || DEFAULT_REASON[type];
   const note = str(req.body?.note, 300);
 
-  const previousQuantity = product.quantity;
-  const newQuantity = round3(
-    type === 'entrada' ? previousQuantity + quantity
-      : type === 'saida' ? previousQuantity - quantity
-        : quantity
-  );
-  const ts = now();
-  const updated = await updateProduct(req.company.id, product.id, {
-    quantity: newQuantity, updatedAt: ts, lastMovementAt: ts,
+  // Saldo + histórico numa operação só (transação no Postgres, com a
+  // linha do produto travada; síncrono no modo arquivo). A conferência
+  // "saída maior que o estoque" acontece dentro, sobre o saldo atual —
+  // não sobre a leitura feita acima, que pode já estar velha.
+  const result = await applyMovement({
+    companyId: req.company.id, productId: product.id,
+    type, quantity, reason, note,
+    userId: req.user.id, userName: req.user.name,
   });
-  const movement = await registerMovement(req.company, req.user, updated, {
-    type, quantity, delta: newQuantity - previousQuantity, reason, note,
+  if (!result.ok && result.code === 'not_found') fail(404, MSG.produtoNaoEncontrado);
+  if (!result.ok) fail(400, MSG.saidaMaiorQueEstoque(result.quantity));
+  res.status(201).json({
+    product: result.product, movement: publicMovement(result.movement),
   });
-  res.status(201).json({ product: updated, movement: publicMovement(movement) });
 }));
 
 app.get('/api/movements', requireAuth, wrap(async (req, res) => {
